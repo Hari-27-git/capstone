@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📈 Sales Forecast</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f9f9f9;
+      color: #333;
+    }
+    h1 {
+      text-align: center;
+      color: #222;
+    }
+    .container {
+      max-width: 700px;
+      margin: auto;
+      padding: 20px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    label {
+      font-weight: bold;
+    }
+    .months {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    input {
+      padding: 6px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      width: 100%;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px;
+      width: 100%;
+      border: none;
+      background: #4CAF50;
+      color: white;
+      font-size: 16px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #45a049;
+    }
+    canvas {
+      margin-top: 25px;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 10px;
+      background: #e7f7e7;
+      border-left: 5px solid #4CAF50;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📈 Sales Forecast Web App</h1>
+
+    <label for="currentMonth">Select Current Month:</label>
+    <select id="currentMonth"></select>
+
+    <h3>Enter Sales Data for Past 6 Months</h3>
+    <div class="months" id="salesInputs"></div>
+
+    <button onclick="forecast()">Predict Next Month</button>
+
+    <div id="output"></div>
+    <canvas id="salesChart"></canvas>
+  </div>
+
+  <script>
+    const months = [
+      "", "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    const monthSelect = document.getElementById("currentMonth");
+    months.slice(1).forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = m;
+      monthSelect.appendChild(opt);
+    });
+
+    function getPastMonths(currentIndex) {
+      let past = [];
+      for (let i = 6; i >= 1; i--) {
+        let idx = (currentIndex - i + 12) % 12;
+        if (idx === 0) idx = 12;
+        past.push(months[idx]);
+      }
+      return past;
+    }
+
+    function forecast() {
+      const currentMonth = monthSelect.value;
+      const monthIndex = months.indexOf(currentMonth);
+      if (monthIndex === -1) {
+        alert("Please select a valid month.");
+        return;
+      }
+
+      const inputs = document.querySelectorAll(".saleInput");
+      const sales = Array.from(inputs).map(inp => parseFloat(inp.value) || 0);
+
+      if (sales.includes(0)) {
+        alert("Please enter sales data for all 6 months.");
+        return;
+      }
+
+      let monthlyRates = [];
+      for (let i = 1; i < sales.length; i++) {
+        let rate = ((sales[i] - sales[i-1]) / sales[i-1]) * 100;
+        monthlyRates.push(rate);
+      }
+
+      let avgRatePercent = monthlyRates.reduce((a,b) => a+b, 0) / monthlyRates.length;
+      let avgRate = avgRatePercent / 100;
+      let predictedSales = sales[sales.length-1] * (1 + avgRate);
+
+      let nextMonthIndex = (monthIndex % 12) + 1;
+      let nextMonth = months[nextMonthIndex];
+
+      document.getElementById("output").innerHTML = `
+        <div class="result">
+          <b>Past Months:</b> ${getPastMonths(monthIndex).join(", ")} <br>
+          <b>Sales Data:</b> ${sales.join(", ")} <br>
+          <b>Monthly Growth Rates (%):</b> ${monthlyRates.map(r=>r.toFixed(2)).join(", ")} <br>
+          <b>Average Monthly Growth Rate:</b> ${avgRatePercent.toFixed(2)}% <br>
+          <b>Predicted Sales for ${nextMonth}:</b> ${predictedSales.toFixed(2)} units
+        </div>
+      `;
+
+      const labels = [...getPastMonths(monthIndex), nextMonth];
+      const data = [...sales, predictedSales];
+
+      new Chart(document.getElementById("salesChart"), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "Sales",
+              data: data,
+              borderColor: "blue",
+              fill: false,
+              tension: 0.3
+            },
+            {
+              label: "Prediction",
+              data: [null, null, null, null, null, null, predictedSales],
+              borderColor: "orange",
+              borderDash: [5,5],
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: { beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    // Update inputs when month changes
+    monthSelect.addEventListener("change", () => {
+      const monthIndex = months.indexOf(monthSelect.value);
+      const pastMonths = getPastMonths(monthIndex);
+      const inputsDiv = document.getElementById("salesInputs");
+      inputsDiv.innerHTML = "";
+      pastMonths.forEach(m => {
+        const div = document.createElement("div");
+        div.innerHTML = `<label>${m}:</label><input type="number" class="saleInput" min="0" step="1">`;
+        inputsDiv.appendChild(div);
+      });
+    });
+
+    // Initialize
+    monthSelect.value = "January";
+    monthSelect.dispatchEvent(new Event("change"));
+  </script>
+</body>
+</html>
